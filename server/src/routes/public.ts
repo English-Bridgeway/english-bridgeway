@@ -56,7 +56,7 @@ publicRouter.get(
   '/orders/:orderId',
   rateLimit({ windowMs: 60_000, max: 60 }),
   asyncHandler(async (req, res) => {
-    const existing = await Order.findByPk(req.params.orderId);
+    const existing = await Order.findByPk(String(req.params.orderId));
     if (!existing) {
       res.status(404).json({ message: 'Order not found.' });
       return;

@@ -54,7 +54,7 @@ export function createApp() {
     app.get(GENERATED, serveWebsite);
     app.use(express.static(dist, { index: false, maxAge: '1h' }));
     app.use(serveWebsite);
-    app.get('*', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+    app.get('/{*splat}', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
   }
 
   const onError: ErrorRequestHandler = (err, _req, res, _next) => {

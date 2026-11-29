@@ -82,7 +82,7 @@ accountRouter.delete(
 accountRouter.get(
   '/avatars/:learnerId',
   asyncHandler(async (req, res) => {
-    const id = req.params.learnerId;
+    const id = String(req.params.learnerId);
     const avatar = /^[0-9a-f-]{36}$/i.test(id) ? await LearnerAvatar.findByPk(id) : null;
     if (!avatar) {
       res.status(404).json({ message: 'No photo.' });
