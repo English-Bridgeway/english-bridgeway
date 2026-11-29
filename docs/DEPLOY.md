@@ -6,7 +6,7 @@ GitHub Container Registry (GHCR), and the EC2 server pulls and starts them. If t
 pass its health check, the server switches back to the previous one by itself.
 
 ```
-PR ──► CI: website build · API tests (PostgreSQL) · Docker smoke test · npm audit · Trivy · gitleaks · CodeQL
+PR ──► CI: website build · API tests (PostgreSQL) · Docker smoke test · browser tests (Playwright) · npm audit · Trivy · gitleaks · CodeQL
 main ──► CI ──► build + push images (ghcr.io/english-bridgeway/english-bridgeway/{server,web}:<commit>)
              ──► open SSH for this runner only (AWS OIDC) ──► deploy/remote-deploy.sh on EC2:
                  check .env → back up database → pull → start → /api/health ok? ──► done
@@ -149,6 +149,14 @@ turn on Dependabot alerts, Dependabot security updates, secret scanning and push
 Merge to `main` (or **Actions → Deploy → Run workflow**). Watch the run; the *Deploy to EC2* job
 prints each step. The first deploy tags the containers running now as the rollback version, so even
 that one can go back.
+
+## Tests
+
+| Where | What | Run it yourself |
+| --- | --- | --- |
+| `server/test/` | API: health, headers, sign-up/login, admin auth, rate limits, webhook signatures, access rules | `cd server && npm test` (needs an empty PostgreSQL in `DATABASE_URL`) |
+| `e2e/tests/` | Browser (Chromium, desktop + phone): every public page, sign-up → portal → log in, admin panel, menu on a phone, no sideways scrolling, security headers | start the site (`docker compose up -d`), then `cd e2e && npm ci && npx playwright install chromium && E2E_ADMIN_EMAIL=… E2E_ADMIN_PASSWORD=… npm test` |
+| `mobile/test/` + `mobile.yml` | App: widget tests, `flutter analyze`, release APK opened on an Android emulator | `cd mobile && flutter test` |
 
 ## Day to day
 
