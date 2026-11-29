@@ -36,14 +36,14 @@ adminEbooksRouter.post(
 adminEbooksRouter.get(
   '/ebooks/:id',
   asyncHandler(async (req, res) => {
-    res.json(await adminEbook(req.params.id));
+    res.json(await adminEbook(String(req.params.id)));
   }),
 );
 
 adminEbooksRouter.put(
   '/ebooks/:id',
   asyncHandler(async (req, res) => {
-    const book = await saveEbook(req.params.id, req.body ?? {});
+    const book = await saveEbook(String(req.params.id), req.body ?? {});
     await audit(req.admin!.email, 'Updated e-book', book.title);
     res.json(book);
   }),
@@ -52,7 +52,7 @@ adminEbooksRouter.put(
 adminEbooksRouter.delete(
   '/ebooks/:id',
   asyncHandler(async (req, res) => {
-    const title = await deleteEbook(req.params.id);
+    const title = await deleteEbook(String(req.params.id));
     await audit(req.admin!.email, 'Deleted e-book', title);
     res.status(204).end();
   }),
@@ -63,7 +63,7 @@ adminEbooksRouter.put(
   '/ebooks/:id/file',
   asyncHandler(async (req, res) => {
     if (!/^application\/(pdf|octet-stream)/.test(req.get('content-type') ?? '')) throw new EbookError('Send the PDF with Content-Type: application/pdf.', 415);
-    const book = await uploadPdf(req.params.id, req, req.query.name);
+    const book = await uploadPdf(String(req.params.id), req, req.query.name);
     await audit(req.admin!.email, 'Uploaded e-book PDF', `${book.title} (${book.fileName})`);
     res.json(book);
   }),
@@ -73,14 +73,14 @@ adminEbooksRouter.put(
 adminEbooksRouter.put(
   '/ebooks/:id/cover',
   asyncHandler(async (req, res) => {
-    res.json(await uploadCover(req.params.id, req, (req.get('content-type') ?? '').split(';')[0]!.trim()));
+    res.json(await uploadCover(String(req.params.id), req, (req.get('content-type') ?? '').split(';')[0]!.trim()));
   }),
 );
 
 adminEbooksRouter.delete(
   '/ebooks/:id/cover',
   asyncHandler(async (req, res) => {
-    res.json(await removeCover(req.params.id));
+    res.json(await removeCover(String(req.params.id)));
   }),
 );
 

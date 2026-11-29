@@ -73,7 +73,7 @@ adminLearnersRouter.get(
 adminLearnersRouter.get(
   '/learners/:id',
   asyncHandler(async (req, res) => {
-    res.json(await detail(await findLearner(req.params.id)));
+    res.json(await detail(await findLearner(String(req.params.id))));
   }),
 );
 
@@ -86,7 +86,7 @@ adminLearnersRouter.put(
   '/learners/:id/access',
   requireOwner,
   asyncHandler(async (req, res) => {
-    const l = await findLearner(req.params.id);
+    const l = await findLearner(String(req.params.id));
     const b = req.body ?? {};
     const now = new Date();
     let label: string;
@@ -126,7 +126,7 @@ adminLearnersRouter.put(
   '/learners/:id/offer',
   requireOwner,
   asyncHandler(async (req, res) => {
-    const l = await findLearner(req.params.id);
+    const l = await findLearner(String(req.params.id));
     const b = req.body ?? {};
     const kind = b.kind === 'percent' ? 'percent' : 'price';
     const value = Math.round(Number(b.value));
@@ -146,7 +146,7 @@ adminLearnersRouter.delete(
   '/learners/:id/offer',
   requireOwner,
   asyncHandler(async (req, res) => {
-    const l = await findLearner(req.params.id);
+    const l = await findLearner(String(req.params.id));
     await l.update({ offer: null });
     await audit(req.admin!.email, 'Removed special offer', l.email);
     res.json(await detail(l));
@@ -158,7 +158,7 @@ adminLearnersRouter.put(
   '/learners/:id/block',
   requireOwner,
   asyncHandler(async (req, res) => {
-    const l = await findLearner(req.params.id);
+    const l = await findLearner(String(req.params.id));
     const blocked = req.body?.blocked !== false;
     if (blocked) {
       await l.update({ active: false, blockedReason: String(req.body?.reason ?? '').trim().slice(0, 300) || null, tokenVersion: l.tokenVersion + 1 });
@@ -174,7 +174,7 @@ adminLearnersRouter.patch(
   '/learners/:id',
   requireOwner,
   asyncHandler(async (req, res) => {
-    const l = await findLearner(req.params.id);
+    const l = await findLearner(String(req.params.id));
     if (typeof req.body?.adminNote === 'string') await l.update({ adminNote: req.body.adminNote.slice(0, 5000) || null });
     res.json(await detail(l));
   }),
@@ -184,7 +184,7 @@ adminLearnersRouter.delete(
   '/learners/:id',
   requireOwner,
   asyncHandler(async (req, res) => {
-    const l = await findLearner(req.params.id);
+    const l = await findLearner(String(req.params.id));
     // Orders stay for the accounts (they keep the buyer's name and email).
     await LearnerAvatar.destroy({ where: { learnerId: l.id } });
     await l.destroy();

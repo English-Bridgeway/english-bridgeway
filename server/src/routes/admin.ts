@@ -105,7 +105,7 @@ const KEY_PATTERN = /^[a-z0-9][a-z0-9-]{0,158}$/;
 adminRouter.get(
   '/content/:collection',
   asyncHandler(async (req, res) => {
-    const { collection } = req.params;
+    const { collection } = req.params as Record<string, string>;
     if (!isCollection(collection)) {
       res.status(404).json({ message: 'Unknown collection.' });
       return;
@@ -118,7 +118,7 @@ adminRouter.get(
 adminRouter.put(
   '/content/:collection/:key',
   asyncHandler(async (req, res) => {
-    const { collection, key: originalKey } = req.params;
+    const { collection, key: originalKey } = req.params as Record<string, string>;
     if (!isCollection(collection)) {
       res.status(404).json({ message: 'Unknown collection.' });
       return;
@@ -156,7 +156,7 @@ adminRouter.put(
 adminRouter.delete(
   '/content/:collection/:key',
   asyncHandler(async (req, res) => {
-    const { collection, key } = req.params;
+    const { collection, key } = req.params as Record<string, string>;
     const count = await ContentItem.destroy({ where: { collection, key } });
     if (!count) {
       res.status(404).json({ message: 'Item not found.' });
@@ -170,7 +170,7 @@ adminRouter.delete(
 adminRouter.post(
   '/content/:collection/reorder',
   asyncHandler(async (req, res) => {
-    const { collection } = req.params;
+    const { collection } = req.params as Record<string, string>;
     const keys: unknown = req.body?.keys;
     if (!isCollection(collection) || !Array.isArray(keys)) {
       res.status(400).json({ message: 'Invalid order.' });
@@ -305,7 +305,7 @@ adminRouter.get(
 adminRouter.post(
   '/orders/:orderId/sync',
   asyncHandler(async (req, res) => {
-    res.json(orderDto(await syncOrder(req.params.orderId)));
+    res.json(orderDto(await syncOrder(String(req.params.orderId))));
   }),
 );
 
@@ -313,7 +313,7 @@ adminRouter.post(
   '/orders/:orderId/refund',
   requireOwner,
   asyncHandler(async (req, res) => {
-    const order = await refundOrder(req.params.orderId, String(req.body?.reason || ''));
+    const order = await refundOrder(String(req.params.orderId), String(req.body?.reason || ''));
     await audit(req.admin!.email, 'Refunded order', order.orderId);
     res.json(orderDto(order));
   }),
@@ -336,7 +336,7 @@ adminRouter.patch(
       res.status(400).json({ message: 'Invalid status.' });
       return;
     }
-    const msg = await Message.findByPk(req.params.id);
+    const msg = await Message.findByPk(String(req.params.id));
     if (!msg) {
       res.status(404).json({ message: 'Message not found.' });
       return;
@@ -349,8 +349,8 @@ adminRouter.patch(
 adminRouter.delete(
   '/messages/:id',
   asyncHandler(async (req, res) => {
-    await Message.destroy({ where: { id: req.params.id } });
-    await audit(req.admin!.email, 'Deleted message', req.params.id);
+    await Message.destroy({ where: { id: String(req.params.id) } });
+    await audit(req.admin!.email, 'Deleted message', String(req.params.id));
     res.status(204).end();
   }),
 );
@@ -400,7 +400,7 @@ adminRouter.put(
   '/admins/:id',
   requireOwner,
   asyncHandler(async (req, res) => {
-    const admin = await Admin.findByPk(req.params.id);
+    const admin = await Admin.findByPk(String(req.params.id));
     if (!admin) {
       res.status(404).json({ message: 'Admin not found.' });
       return;
@@ -435,11 +435,11 @@ adminRouter.delete(
   '/admins/:id',
   requireOwner,
   asyncHandler(async (req, res) => {
-    if (req.params.id === req.admin!.id) {
+    if (String(req.params.id) === req.admin!.id) {
       res.status(400).json({ message: 'You cannot remove your own account.' });
       return;
     }
-    const admin = await Admin.findByPk(req.params.id);
+    const admin = await Admin.findByPk(String(req.params.id));
     if (admin) {
       await admin.destroy();
       await audit(req.admin!.email, 'Removed admin', admin.email);

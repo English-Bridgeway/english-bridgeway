@@ -23,14 +23,14 @@ ebooksRouter.post(
   requireLearner,
   rateLimit({ windowMs: 60_000, max: 30 }),
   asyncHandler(async (req, res) => {
-    res.json(await linkFor(req.learner!, req.params.id, req.body?.download === true));
+    res.json(await linkFor(req.learner!, String(req.params.id), req.body?.download === true));
   }),
 );
 
 ebooksRouter.get(
   '/ebooks/:id/file',
   asyncHandler(async (req, res) => {
-    const file = await fileForLink(req.params.id, req.query as Record<string, unknown>);
+    const file = await fileForLink(String(req.params.id), req.query as Record<string, unknown>);
     const name = file.fileName.replace(/["\\\r\n]/g, '');
     res.setHeader('Content-Disposition', `${file.download ? 'attachment' : 'inline'}; filename="${name.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`);
     res.setHeader('Cache-Control', 'private, no-store');
@@ -45,7 +45,7 @@ ebooksRouter.get(
 ebooksRouter.get(
   '/ebooks/:id/cover',
   asyncHandler(async (req, res) => {
-    const book = await findEbook(req.params.id);
+    const book = await findEbook(String(req.params.id));
     const cover = book?.published ? coverFile(book) : null;
     if (!cover) {
       res.status(404).json({ message: 'No cover.' });
