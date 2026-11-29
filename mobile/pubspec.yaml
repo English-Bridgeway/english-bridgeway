@@ -44,7 +44,7 @@ dependencies:
   url_launcher: ^6.3.3
   flutter_cashfree_pg_sdk: ^2.7.0+55
   image_picker: ^1.2.4
-  pdfrx: ^2.10.0
+  pdfrx: ^3.2.0
   in_app_update: ^5.0.0
   package_info_plus: ^10.2.2
 
