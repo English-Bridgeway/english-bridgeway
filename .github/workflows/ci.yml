@@ -106,9 +106,10 @@ jobs:
         run: |
           set -euo pipefail
           base=http://127.0.0.1:8080
-          curl -fsS $base/api/health | grep -q '"ok":true'
-          curl -fsS $base/ | grep -qi '<html'
-          curl -fsS $base/sitemap.xml | grep -q '<urlset'
+          curl -fsS $base/api/health -o /tmp/health && grep -q '"ok":true' /tmp/health
+          # Save to a file first: `curl | grep -q` fails with curl error 23 when grep exits early.
+          curl -fsS $base/ -o /tmp/home && grep -qi '<html' /tmp/home
+          curl -fsS $base/sitemap.xml -o /tmp/sitemap && grep -q '<urlset' /tmp/sitemap
           headers=$(curl -fsSI $base/)
           for h in X-Content-Type-Options X-Frame-Options Referrer-Policy Permissions-Policy Content-Security-Policy; do
             echo "$headers" | grep -qi "^$h:" || { echo "::error::Missing security header $h"; exit 1; }
@@ -118,7 +119,7 @@ jobs:
           # Admin login works end to end (database, API, Nginx).
           curl -fsS -H 'content-type: application/json' \
             -d '{"email":"owner@example.test","password":"Ci-owner-password-123"}' \
-            $base/api/admin/auth/login | grep -q '"token"'
+            $base/api/admin/auth/login -o /tmp/login && grep -q '"token"' /tmp/login
           echo "Smoke test passed"
       - name: Logs on failure
         if: failure()
