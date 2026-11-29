@@ -78,6 +78,9 @@ export async function getPolicies(): Promise<Record<string, unknown> | null> {
   return read<Record<string, unknown>>('policies');
 }
 
+/** The policy pages the website has (src/data/policies.ts policyPages). */
+const POLICY_KEYS = ['terms', 'refunds', 'privacy', 'payments', 'delivery', 'cookies', 'ai', 'security', 'grievance'] as const;
+
 /** Keeps only the known fields. A blank policy text means "use the website's default wording". */
 export async function savePolicies(input: unknown): Promise<Record<string, unknown>> {
   const r = (input ?? {}) as Record<string, Record<string, unknown> | undefined>;
@@ -95,11 +98,12 @@ export async function savePolicies(input: unknown): Promise<Record<string, unkno
       email: text(b.email, 254),
       gstin: text(b.gstin, 20).toUpperCase(),
       jurisdiction: text(b.jurisdiction, 80),
+      grievanceOfficer: text(b.grievanceOfficer, 120),
+      grievanceEmail: text(b.grievanceEmail, 254),
+      securityEmail: text(b.securityEmail, 254),
     },
     pricingNote: text((input as Record<string, unknown> | null)?.pricingNote, 400),
-    terms: doc(r.terms),
-    refunds: doc(r.refunds),
-    privacy: doc(r.privacy),
+    ...Object.fromEntries(POLICY_KEYS.map((k) => [k, doc(r[k])])),
   };
   await write('policies', policies);
   return policies;

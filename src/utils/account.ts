@@ -60,7 +60,7 @@ const fixSession = (s: LearnerSession): LearnerSession => ({ ...s, user: withAva
 export async function register(name: string, email: string, password: string): Promise<LearnerSession> {
   if (!isLive) return saveSession(await demo.register(name, email, password));
   try {
-    return saveSession(fixSession(await apiFetch<LearnerSession>("/auth/register", { method: "POST", json: { name, email, password } })));
+    return saveSession(fixSession(await apiFetch<LearnerSession>("/auth/register", { method: "POST", json: { name, email, password, acceptTerms: true } })));
   } catch (e) {
     throw toAccountError(e);
   }

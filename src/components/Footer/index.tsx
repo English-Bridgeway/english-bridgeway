@@ -4,6 +4,7 @@ import { site } from "../../data/site";
 import { businessInfo, policyPages } from "../../data/policies";
 import { Logo } from "../Logo";
 import { SocialIcons } from "../SocialIcons";
+import { openCookieSettings } from "../CookieConsent";
 
 const columns = [
   { title: "Learn", links: [["Grammar", "/grammar"], ["Vocabulary", "/vocabulary"], ["Spoken English", "/spoken-english"], ["Quizzes", "/quiz"], ["E-books", "/ebooks"]] },
@@ -33,13 +34,21 @@ export function Footer() {
               {c.links.map(([label, to]) => (
                 <li key={to}><Link to={to} className="text-muted transition-colors hover:text-ink-900">{label}</Link></li>
               ))}
+              {c.title === "Policies" && (
+                <li><button type="button" onClick={openCookieSettings} className="text-muted transition-colors hover:text-ink-900">Cookie settings</button></li>
+              )}
             </ul>
           </nav>
         ))}
       </div>
       <div className="border-t border-line">
         <div className="container-page flex flex-col items-start justify-between gap-4 py-6 text-sm text-muted sm:flex-row sm:items-center">
-          <p>© {new Date().getFullYear()} {biz.name}. Learn English, one lesson at a time.</p>
+          <div className="space-y-1">
+            <p>© {new Date().getFullYear()} {biz.name}. All rights reserved.</p>
+            <p className="text-xs">
+              {biz.address}{biz.gstin && <> · GSTIN {biz.gstin}</>} · <Link to="/grievance" className="underline hover:text-ink-900">Grievance Officer</Link> · Payments secured by Cashfree Payments
+            </p>
+          </div>
           <SocialIcons className="text-muted hover:text-brand-primary" />
         </div>
       </div>

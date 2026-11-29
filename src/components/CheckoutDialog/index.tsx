@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Lock } from "lucide-react";
 import { Modal } from "../Modal";
 import { Button } from "../Button";
 import { Alert } from "../Alert";
 import { TextField } from "../FormField";
+import { ConsentCheckbox } from "../FormField/ConsentCheckbox";
 import { startPayment, type CheckoutCustomer, type CheckoutItem, type PaymentsConfig } from "../../utils/api";
 import { monthsLabel } from "../../utils/plans";
 import { formatPrice } from "../../utils/format";
@@ -53,6 +54,8 @@ export function CheckoutDialog({ open, onClose, item, config, listPrice, allowGu
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
+  const [agree, setAgree] = useState(false);
+  const [agreeError, setAgreeError] = useState("");
   const plan = item.kind === "plan";
   const ebook = item.kind === "ebook";
 
@@ -65,7 +68,9 @@ export function CheckoutDialog({ open, onClose, item, config, listPrice, allowGu
     e.preventDefault();
     const found = validate(values, guest);
     setErrors(found);
-    if (Object.keys(found).length) return;
+    const needsAgree = guest === "signup" && !agree;
+    setAgreeError(needsAgree ? "Please agree to the Terms and Privacy Policy to create your account." : "");
+    if (Object.keys(found).length || needsAgree) return;
     setBusy(true);
     setFailure("");
     let account = { token, userId: user?.id ?? null };
@@ -143,11 +148,16 @@ export function CheckoutDialog({ open, onClose, item, config, listPrice, allowGu
           <TextField id="co-email" label="Email" type="email" value={values.email} readOnly className="bg-ink-50 text-muted" hint="Your account email. The receipt is sent here." />
         )}
         <TextField id="co-phone" label="Mobile number" type="tel" inputMode="tel" autoComplete="tel" value={values.phone} onChange={set("phone")} error={errors.phone} />
+        {guest === "signup" && <ConsentCheckbox id="co-agree" checked={agree} onChange={(c) => { setAgree(c); if (c) setAgreeError(""); }} error={agreeError} />}
         {failure && <Alert tone="error">{failure}</Alert>}
         <Button type="submit" size="lg" className="w-full" disabled={busy}>
           <Lock className="h-4 w-4" aria-hidden="true" /> {busy ? (guest ? "Creating your account…" : "Opening payment…") : guest === "signup" ? `Sign up and pay ${formatPrice(item.price)}` : guest === "login" ? `Log in and pay ${formatPrice(item.price)}` : `Pay ${formatPrice(item.price)}`}
         </Button>
-        <p className="text-center text-xs text-muted">Secure payment by Cashfree: UPI, cards, net banking and wallets.</p>
+        <p className="text-center text-xs text-muted">
+          Secure payment by Cashfree: UPI, cards, net banking and wallets. By paying you agree to our{" "}
+          <Link to="/terms" target="_blank" className="underline">Terms</Link>, <Link to="/payment-terms" target="_blank" className="underline">Payment Terms</Link> and{" "}
+          <Link to="/refunds" target="_blank" className="underline">Refunds Policy</Link>.
+        </p>
       </form>
     </Modal>
   );

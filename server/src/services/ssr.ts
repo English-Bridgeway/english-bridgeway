@@ -28,6 +28,7 @@ interface Renderer {
   shouldRender(pathname: string): boolean;
   buildSitemapXml(lastmod?: (collection: string, key: string) => string | undefined): string;
   buildRobotsTxt(): string;
+  buildSecurityTxt(): string;
 }
 
 const webDist = path.resolve(process.env.WEB_DIST || path.resolve(__dirname, '../../../dist'));
@@ -94,7 +95,10 @@ function page(result: RenderResult) {
     .replace('<!--app-html-->', result.html);
 }
 
-/** Express handler for every non-API GET: sitemap.xml, robots.txt and the website's pages. */
+/** Files the API builds from the live content instead of serving from disk. */
+export const GENERATED = ['/robots.txt', '/sitemap.xml', '/.well-known/security.txt'];
+
+/** Express handler for every non-API GET: sitemap.xml, robots.txt, security.txt and the website's pages. */
 export async function serveWebsite(req: Request, res: Response, next: NextFunction) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return next();
   if (!ssrAvailable) return next();
@@ -102,12 +106,13 @@ export async function serveWebsite(req: Request, res: Response, next: NextFuncti
   try {
     const r = await getRenderer();
 
-    if (pathname === '/robots.txt' || pathname === '/sitemap.xml') {
+    if (GENERATED.includes(pathname)) {
       const body = await exclusive(async () => {
         await withFreshContent(r);
+        if (pathname === '/.well-known/security.txt') return r.buildSecurityTxt();
         return pathname === '/robots.txt' ? r.buildRobotsTxt() : r.buildSitemapXml((c, k) => lastmods.get(`${c}/${k}`));
       });
-      res.type(pathname === '/robots.txt' ? 'text/plain' : 'application/xml');
+      res.type(pathname === '/sitemap.xml' ? 'application/xml' : 'text/plain');
       res.setHeader('Cache-Control', 'public, max-age=300');
       res.send(body);
       return;
@@ -154,7 +159,7 @@ export async function serveWebsite(req: Request, res: Response, next: NextFuncti
   } catch (err) {
     // The renderer could not load (or the database is down): fall back to the plain app.
     console.error('Website rendering unavailable:', err);
-    if (pathname === '/robots.txt' || pathname === '/sitemap.xml') return next();
+    if (GENERATED.includes(pathname)) return next();
     res.setHeader('Cache-Control', 'no-cache');
     res.sendFile(path.join(webDist, 'index.html'));
   }

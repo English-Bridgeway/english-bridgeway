@@ -6,7 +6,7 @@ import { spokenLessons } from "./spokenEnglish";
 import { quizCategories, quizzes } from "./quizzes";
 import { courses } from "./courses";
 import { blogPosts } from "./blog";
-import { policies, subscriptionPlans, type Policies } from "./policies";
+import { policies, policyPages, subscriptionPlans, type Policies } from "./policies";
 import type { SubscriptionPlan } from "../types";
 
 /**
@@ -84,7 +84,7 @@ function applyPolicies(saved: Partial<Policies>) {
   const defaults = bundled.policies!;
   policies.business = { ...defaults.business, ...(saved.business ?? {}) };
   policies.pricingNote = saved.pricingNote ?? defaults.pricingNote;
-  for (const k of ["terms", "refunds", "privacy"] as const) {
+  for (const { key: k } of policyPages) {
     const doc = saved[k];
     policies[k] = doc?.body?.trim()
       ? { title: doc.title?.trim() || defaults[k].title, updated: doc.updated || defaults[k].updated, body: doc.body }

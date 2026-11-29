@@ -140,7 +140,7 @@ export async function removeAvatar(learner: Learner) {
 const cleanEmail = (v: unknown) => (typeof v === 'string' ? v.trim().toLowerCase() : '');
 const cleanName = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '');
 
-export async function registerLearner(input: { name?: unknown; email?: unknown; password?: unknown }) {
+export async function registerLearner(input: { name?: unknown; email?: unknown; password?: unknown; acceptTerms?: unknown }) {
   const name = cleanName(input.name);
   const email = cleanEmail(input.email);
   const password = typeof input.password === 'string' ? input.password : '';
@@ -157,6 +157,8 @@ export async function registerLearner(input: { name?: unknown; email?: unknown; 
     passwordHash: await hashPassword(password),
     lastLoginAt: new Date(),
     trialEndsAt: trialHours > 0 ? new Date(Date.now() + trialHours * 3600_000) : null,
+    // The website only sends this after the box is ticked; older app versions do not send it yet.
+    termsAcceptedAt: input.acceptTerms === true ? new Date() : null,
   });
 }
 
