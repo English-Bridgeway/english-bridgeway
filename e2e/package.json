@@ -1,0 +1,11 @@
+{
+  "name": "english-bridgeway-e2e",
+  "private": true,
+  "description": "Browser tests that click through the real site (Docker stack on :8080). Run: npm ci && npx playwright install --with-deps chromium && npm test",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

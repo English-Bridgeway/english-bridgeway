@@ -69,7 +69,7 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
 
   docker:
-    name: Docker images (build, smoke test, scan)
+    name: Docker images (build, smoke + browser tests, scan)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -120,6 +120,30 @@ jobs:
             -d '{"email":"owner@example.test","password":"Ci-owner-password-123"}' \
             $base/api/admin/auth/login | grep -q '"token"'
           echo "Smoke test passed"
+      # Browser tests: a real Chromium clicks through the running site (e2e/tests).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Browser tests (Playwright)
+        working-directory: e2e
+        env:
+          E2E_ADMIN_EMAIL: owner@example.test
+          E2E_ADMIN_PASSWORD: Ci-owner-password-123
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - name: Browser test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 7
       - name: Logs on failure
         if: failure()
         run: docker compose logs --tail 200
