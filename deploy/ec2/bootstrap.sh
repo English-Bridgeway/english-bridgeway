@@ -173,12 +173,6 @@ for f in /etc/nginx/sites-enabled/*; do
     echo "Moved old site $f to /root/nginx-backup/"
   fi
 done
-# Hide the nginx version. Newer Ubuntu nginx.conf already sets this, and a
-# duplicate directive is a fatal error, so only add it when it's missing.
-rm -f /etc/nginx/conf.d/eb-server-tokens.conf
-if ! grep -Rqs '^[[:space:]]*server_tokens' /etc/nginx/nginx.conf /etc/nginx/conf.d/; then
-  echo 'server_tokens off;' > /etc/nginx/conf.d/eb-server-tokens.conf
-fi
 sed "s/englishbridgeway\.com/$DOMAIN/g" "$REPO_DIR/deploy/ec2/nginx-site.conf" > /etc/nginx/sites-available/english-bridgeway
 ln -sf /etc/nginx/sites-available/english-bridgeway /etc/nginx/sites-enabled/english-bridgeway
 nginx -t
