@@ -2,7 +2,7 @@
 #   web    (default): Nginx serving the built site; page requests go to the API for rendering.
 #   server          : the API, which also renders pages for search engines (dist-ssr).
 # docker-compose.yml builds each with `target:`.
-FROM node:22-alpine AS site
+FROM node:26-alpine AS site
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -15,7 +15,7 @@ ARG VITE_API_BASE=/api
 ENV VITE_API_BASE=$VITE_API_BASE
 RUN npm run build
 
-FROM node:22-alpine AS api-build
+FROM node:26-alpine AS api-build
 WORKDIR /app
 COPY server/package.json server/package-lock.json ./
 RUN npm ci
@@ -23,7 +23,7 @@ COPY server/tsconfig.json ./
 COPY server/src ./src
 RUN npm run build
 
-FROM node:22-alpine AS server
+FROM node:26-alpine AS server
 ENV NODE_ENV=production
 WORKDIR /app
 COPY server/package.json server/package-lock.json ./
