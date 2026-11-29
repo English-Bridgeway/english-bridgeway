@@ -13,7 +13,11 @@ import 'state.dart';
 import 'theme.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  final binding = WidgetsFlutterBinding.ensureInitialized();
+  // Offline (or a network that blocks Google Fonts): the brand font can't be downloaded and
+  // google_fonts reports it as an uncaught error. The default font is used instead, so mark
+  // those as handled; every other error is still reported as usual.
+  binding.platformDispatcher.onError = (error, stack) => error.toString().contains('Failed to load font');
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(statusBarColor: Colors.transparent));
   final prefs = await SharedPreferences.getInstance();
   // Load the brand font before the first frame so text isn't measured with a fallback font.
