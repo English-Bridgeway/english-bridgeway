@@ -5,6 +5,7 @@ import { AppShell } from "./App";
 import { applyContent, getBundledContent, type ContentBundle } from "./data/content";
 import { buildSitemapXml } from "./utils/sitemap";
 import { getRouteSeo, headHtml, siteOrigin } from "./seo/routeSeo";
+import { businessInfo } from "./data/policies";
 
 /**
  * Server-side rendering for search engines and a fast first paint. The API server
@@ -24,6 +25,25 @@ export function buildRobotsTxt(): string {
     "Disallow: /payment/",
     "",
     `Sitemap: ${siteOrigin()}/sitemap.xml`,
+    "",
+  ].join("\n");
+}
+
+/**
+ * /.well-known/security.txt (RFC 9116): where to report a vulnerability. The contact is
+ * Admin → Policies & business → Security contact email; it never goes stale because
+ * Expires is always a year from the time it is served.
+ */
+export function buildSecurityTxt(now = new Date()): string {
+  const origin = siteOrigin();
+  const expires = new Date(now.getTime() + 365 * 86_400_000);
+  expires.setUTCHours(0, 0, 0, 0);
+  return [
+    `Contact: mailto:${businessInfo().securityEmail}`,
+    `Expires: ${expires.toISOString().replace(".000Z", "Z")}`,
+    "Preferred-Languages: en, hi, mr",
+    `Canonical: ${origin}/.well-known/security.txt`,
+    `Policy: ${origin}/security`,
     "",
   ].join("\n");
 }

@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { VoiceProvider } from "../voice/VoiceContext";
 import { MainLayout } from "../layouts/MainLayout";
+import { policyPages } from "../data/policies";
 
 // Every page is its own chunk, loaded on first visit.
 const Home = lazy(() => import("../pages/Home"));
@@ -63,9 +64,7 @@ export function AppRoutes() {
         <Route path="blog/:slug" element={<BlogDetail />} />
         <Route path="contact" element={<Contact />} />
         <Route path="pricing" element={<Pricing />} />
-        <Route path="terms" element={<PolicyPage kind="terms" />} />
-        <Route path="refunds" element={<PolicyPage kind="refunds" />} />
-        <Route path="privacy" element={<PolicyPage kind="privacy" />} />
+        {policyPages.map((p) => <Route key={p.key} path={p.path.slice(1)} element={<PolicyPage kind={p.key} />} />)}
         <Route path="dashboard" element={<MovedTo to="/learn" />} />
         <Route path="speak" element={<MovedTo to="/learn/live" />} />
         <Route path="search" element={<SearchPage />} />

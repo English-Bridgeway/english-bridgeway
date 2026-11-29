@@ -8,7 +8,7 @@ import { webhookRouter } from './routes/webhooks';
 import { ebooksRouter } from './routes/ebooks';
 import { appRouter } from './routes/app';
 import { OrderError } from './services/orders';
-import { invalidateRenderedPages, serveWebsite, websiteBuildDir } from './services/ssr';
+import { GENERATED, invalidateRenderedPages, serveWebsite, websiteBuildDir } from './services/ssr';
 
 export function createApp() {
   const app = express();
@@ -51,7 +51,7 @@ export function createApp() {
   // whole site; behind Nginx (Docker) Nginx serves the files and sends page requests here.
   const dist = websiteBuildDir;
   if (dist) {
-    app.get(['/robots.txt', '/sitemap.xml'], serveWebsite);
+    app.get(GENERATED, serveWebsite);
     app.use(express.static(dist, { index: false, maxAge: '1h' }));
     app.use(serveWebsite);
     app.get('*', (_req, res) => res.sendFile(path.join(dist, 'index.html')));

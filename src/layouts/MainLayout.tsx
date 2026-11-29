@@ -4,6 +4,7 @@ import { Navbar } from "../components/Navbar";
 import { Footer } from "../components/Footer";
 import { PageSkeleton } from "../components/Skeleton";
 import { CourseBar } from "../components/CourseBar";
+import { CookieConsent } from "../components/CookieConsent";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -34,6 +35,7 @@ export function MainLayout() {
         </main>
         <Footer />
       </div>
+      <CookieConsent />
     </>
   );
 }

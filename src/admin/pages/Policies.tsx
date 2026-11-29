@@ -15,6 +15,9 @@ const businessFields: { key: keyof BusinessDetails; label: string; hint: string;
   { key: "phone", label: "Support phone", hint: "With country code, e.g. +91 98765 43210. Empty uses the WhatsApp number." },
   { key: "gstin", label: "GSTIN (optional)", hint: "Shown on the Contact page when filled." },
   { key: "jurisdiction", label: "City for legal disputes", hint: "Used in the Terms, e.g. Pune. Empty uses the first part of the location." },
+  { key: "grievanceOfficer", label: "Grievance Officer name", hint: "Required by the Consumer Protection (E-Commerce) Rules and the DPDP Act. Empty shows “Grievance Officer”." },
+  { key: "grievanceEmail", label: "Grievance Officer email", hint: "Complaints and data requests go here. Empty uses the support email." },
+  { key: "securityEmail", label: "Security contact email", hint: "Shown on the Security page and in /.well-known/security.txt. Empty uses the support email." },
   { key: "address", label: "Registered address", hint: "Full postal address with PIN code. Empty uses the location from Site settings.", wide: true },
 ];
 
@@ -26,12 +29,11 @@ function withDefaults(saved: Partial<Policies>): Policies {
     const d = saved[k];
     return d?.body?.trim() ? { title: d.title?.trim() || defaults[k].title, updated: d.updated || defaults[k].updated, body: d.body } : { ...defaults[k] };
   };
+  const docs = Object.fromEntries(policyPages.map(({ key }) => [key, doc(key)])) as Record<PolicyKey, Policies[PolicyKey]>;
   return {
     business: { ...defaults.business, ...(saved.business ?? {}) },
     pricingNote: saved.pricingNote ?? defaults.pricingNote,
-    terms: doc("terms"),
-    refunds: doc("refunds"),
-    privacy: doc("privacy"),
+    ...docs,
   };
 }
 
@@ -82,12 +84,12 @@ export default function PoliciesPage() {
     <form onSubmit={submit}>
       <PageTitle
         title="Policies & business"
-        description="Business details and the Terms, Refunds and Privacy pages. Payment gateways such as Cashfree check these before approving the website."
+        description="Business details and every legal page (Terms, Privacy, Refunds, Payments, Delivery, Cookies, AI tutor, Security, Grievances). Payment gateways such as Cashfree check these before approving the website."
         actions={<Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>}
       />
       <div className="space-y-6">
         <Panel title="Business details">
-          <p className="mb-4 text-sm text-muted">Shown on the Contact page and filled into every policy page wherever the text says {"{business}"}, {"{address}"}, {"{email}"}, {"{phone}"} or {"{jurisdiction}"}.</p>
+          <p className="mb-4 text-sm text-muted">Shown on the Contact page and filled into every policy page wherever the text says {"{business}"}, {"{address}"}, {"{email}"}, {"{phone}"}, {"{jurisdiction}"}, {"{grievance_officer}"}, {"{grievance_email}"} or {"{security_email}"}. The policy texts are a starting point, not legal advice: have a lawyer check them.</p>
           <div className="grid gap-4 sm:grid-cols-2">
             {businessFields.map((f) => (
               <div key={f.key} className={f.wide ? "sm:col-span-2" : undefined}>

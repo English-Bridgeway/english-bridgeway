@@ -234,14 +234,9 @@ function draftFor(path: string, search: string): Draft {
   const policyPage = parts.length === 1 ? policyPages.find((p) => p.path === `/${section}`) : undefined;
   if (policyPage) {
     const doc = policies[policyPage.key];
-    const about: Record<string, string> = {
-      terms: `The terms for using ${site.name} and buying its online English courses and subscription plans, including prices in INR, payment, delivery and governing law.`,
-      refunds: `How cancellations and refunds work for ${site.name} courses and subscription plans: eligibility, how to ask and how refunds are paid.`,
-      privacy: `What personal information ${site.name} collects, how it is used and shared, and how to ask for it to be corrected or deleted.`,
-    };
     return {
       title: doc.title,
-      description: about[policyPage.key],
+      description: policyPage.about.replaceAll("{site}", site.name),
       crumbs: [{ name: doc.title, path: policyPage.path }],
       schema: [{ "@type": "WebPage", url: absoluteUrl(policyPage.path), ...(doc.updated ? { dateModified: doc.updated } : {}), publisher: { "@id": orgId() } }],
     };

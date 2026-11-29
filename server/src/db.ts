@@ -102,6 +102,8 @@ export class Learner extends Model<InferAttributes<Learner>, InferCreationAttrib
   declare offer: CreationOptional<LearnerOffer | null>;
   declare blockedReason: CreationOptional<string | null>;
   declare adminNote: CreationOptional<string | null>;
+  /** When the learner ticked "I agree to the Terms and Privacy Policy" at sign-up (DPDP Act consent record). */
+  declare termsAcceptedAt: CreationOptional<Date | null>;
   declare createdAt: CreationOptional<Date>;
   declare updatedAt: CreationOptional<Date>;
 }
@@ -147,6 +149,7 @@ Learner.init(
     offer: { type: DataTypes.JSONB, allowNull: true },
     blockedReason: { type: DataTypes.STRING(300), allowNull: true },
     adminNote: { type: DataTypes.TEXT, allowNull: true },
+    termsAcceptedAt: { type: DataTypes.DATE, allowNull: true },
     createdAt: DataTypes.DATE,
     updatedAt: DataTypes.DATE,
   },
@@ -387,6 +390,9 @@ export async function initDatabase(): Promise<void> {
         ADD COLUMN IF NOT EXISTS admin_note TEXT`);
     // Accounts made before the free trial existed get one too, starting now.
     await sequelize.query("UPDATE learners SET trial_ends_at = now() + interval '24 hours' WHERE trial_ends_at IS NULL");
+  }
+  if (learners && !learners.terms_accepted_at) {
+    await sequelize.query('ALTER TABLE learners ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ');
   }
   const ebooks = await sequelize.getQueryInterface().describeTable('ebooks').catch(() => null);
   if (ebooks && !ebooks.price) {

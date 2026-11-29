@@ -4,6 +4,7 @@ import { spokenLessons } from "../data/spokenEnglish";
 import { quizCategories, quizzes } from "../data/quizzes";
 import { courses } from "../data/courses";
 import { blogPosts } from "../data/blog";
+import { policyPages } from "../data/policies";
 import type { CollectionKey } from "../data/content";
 import { absoluteUrl } from "../seo/routeSeo";
 import type { SeoFields } from "../types";
@@ -21,7 +22,7 @@ const indexable = (item: { seo?: SeoFields }) => !item.seo?.noindex;
 export function getSitemapEntries(): SitemapEntry[] {
   const item = (collection: CollectionKey, key: string, path: string, lastmod?: string): SitemapEntry => ({ path, source: { collection, key }, lastmod });
   return [
-    ...["/", "/grammar", "/vocabulary", "/spoken-english", "/quiz", "/courses", "/ebooks", "/pricing", "/blog", "/contact", "/terms", "/refunds", "/privacy"].map((path) => ({ path })),
+    ...["/", "/grammar", "/vocabulary", "/spoken-english", "/quiz", "/courses", "/ebooks", "/pricing", "/blog", "/contact", ...policyPages.map((p) => p.path)].map((path) => ({ path })),
     ...grammarTopics.filter(indexable).map((t) => item("grammarTopics", t.id, `/grammar/${t.id}`)),
     ...grammarLessons.filter(indexable).map((l) => item("grammarLessons", l.id, `/grammar/${l.topicId}/${l.id}`)),
     ...vocabularyWords.filter(indexable).map((w) => item("vocabularyWords", w.id, `/vocabulary/${w.id}`)),

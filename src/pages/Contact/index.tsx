@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Building2, Clock, Mail, MapPin, MessageCircle, Phone, Send } from "lucide-react";
+import { Building2, Clock, Mail, MapPin, MessageCircle, Phone, Scale, Send } from "lucide-react";
 import { Link } from "react-router-dom";
 import { PageHeader } from "../../components/PageHeader";
 import { Card } from "../../components/Card";
@@ -56,6 +56,7 @@ export default function Contact() {
     { icon: MessageCircle, label: "WhatsApp", value: site.whatsapp, href: site.whatsappLink },
     { icon: MapPin, label: "Address", value: biz.address },
     { icon: Clock, label: "Support hours", value: site.hours },
+    { icon: Scale, label: "Grievance Officer", value: `${biz.grievanceOfficer}, ${biz.grievanceEmail}`, href: `mailto:${biz.grievanceEmail}` },
   ];
 
   return (

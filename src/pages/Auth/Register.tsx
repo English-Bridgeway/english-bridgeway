@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AuthCard } from "./AuthCard";
 import { TextField } from "../../components/FormField";
+import { ConsentCheckbox } from "../../components/FormField/ConsentCheckbox";
 import { Button } from "../../components/Button";
 import { Alert } from "../../components/Alert";
 import { safeNext } from "../../components/RequireAuth";
@@ -14,7 +15,8 @@ export default function Register() {
   const navigate = useNavigate();
   const next = safeNext(search);
   const [v, setV] = useState({ name: "", email: "", password: "" });
-  const [errors, setErrors] = useState<Partial<typeof v>>({});
+  const [errors, setErrors] = useState<Partial<typeof v> & { agree?: string }>({});
+  const [agree, setAgree] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => setV((s) => ({ ...s, [k]: e.target.value }));
@@ -23,10 +25,11 @@ export default function Register() {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const er: Partial<typeof v> = {};
+    const er: Partial<typeof v> & { agree?: string } = {};
     if (v.name.trim().length < 2) er.name = "Please enter your name.";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email.trim())) er.email = "Enter a valid email address.";
     if (v.password.length < 8) er.password = "Use at least 8 characters.";
+    if (!agree) er.agree = "Please agree to the Terms and Privacy Policy to create an account.";
     setErrors(er);
     setFailure(null);
     if (Object.keys(er).length) return;
@@ -48,6 +51,7 @@ export default function Register() {
         <TextField id="reg-name" label="Full name" autoComplete="name" value={v.name} onChange={set("name")} error={errors.name} />
         <TextField id="reg-email" label="Email" type="email" autoComplete="email" value={v.email} onChange={set("email")} error={errors.email} />
         <TextField id="reg-password" label="Password" type="password" autoComplete="new-password" value={v.password} onChange={set("password")} error={errors.password} hint="At least 8 characters." />
+        <ConsentCheckbox id="reg-agree" checked={agree} onChange={(c) => { setAgree(c); if (c) setErrors((er) => ({ ...er, agree: undefined })); }} error={errors.agree} />
         <Button type="submit" className="w-full" disabled={busy}>{busy ? "Creating account…" : "Create account"}</Button>
       </form>
     </AuthCard>

@@ -4,7 +4,7 @@ import { siteOrigin } from "../seo/routeSeo";
 
 export type PolicyBlock = { type: "h2"; text: string } | { type: "p"; text: string } | { type: "list"; items: string[] };
 
-/** Replaces {business}, {site}, {website}, {email}, {phone}, {address} and {jurisdiction}. */
+/** Replaces {business}, {site}, {website}, {email}, {phone}, {address}, {jurisdiction}, {grievance_officer}, {grievance_email} and {security_email}. */
 export function fillPolicyText(text: string): string {
   const b = businessInfo();
   const values: Record<string, string> = {
@@ -15,6 +15,9 @@ export function fillPolicyText(text: string): string {
     phone: b.phone,
     address: b.address,
     jurisdiction: b.jurisdiction,
+    grievance_officer: b.grievanceOfficer,
+    grievance_email: b.grievanceEmail,
+    security_email: b.securityEmail,
   };
   return text.replace(/\{(\w+)\}/g, (m, k: string) => values[k] ?? m);
 }
