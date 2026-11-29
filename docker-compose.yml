@@ -3,10 +3,27 @@
 #   docker compose up -d --build  # open http://localhost:8080 (admin at /admin)
 # Optional TURN relay for voice calls behind strict firewalls (set TURN_* in .env first):
 #   docker compose --profile turn up -d --build
+# Production (AWS EC2): GitHub Actions builds the images, pushes them to GHCR and runs
+# deploy/remote-deploy.sh on the server, which sets IMAGE_REPO / IMAGE_TAG and starts them
+# without building. See docs/DEPLOY.md.
+
+# Shared hardening: no privilege escalation inside containers, capped log files (a full disk
+# takes the site down), and an init process so containers stop cleanly.
+x-hardening: &hardening
+  restart: unless-stopped
+  init: true
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
 services:
   db:
+    <<: *hardening
     image: postgres:16-alpine
-    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-english_bridgeway}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -20,13 +37,22 @@ services:
       retries: 20
 
   server:
+    <<: *hardening
     # Same Dockerfile as web: the API image carries the website build to render pages.
+    image: ${IMAGE_REPO:-english-bridgeway}/server:${IMAGE_TAG:-local}
     build:
       context: .
       target: server
       args:
         VITE_API_BASE: /api
-    restart: unless-stopped
+    # Node needs no Linux capabilities: it runs as the unprivileged `node` user on port 4000.
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4000/api/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 40s
+      retries: 5
     depends_on:
       db:
         condition: service_healthy
@@ -67,25 +93,38 @@ services:
       - app-data:/app/uploads/app
 
   web:
+    <<: *hardening
+    image: ${IMAGE_REPO:-english-bridgeway}/web:${IMAGE_TAG:-local}
     build:
       context: .
       target: web
       args:
         VITE_API_BASE: /api
-    restart: unless-stopped
+    # Only what Nginx needs: bind port 80, then switch its workers to the nginx user.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, NET_BIND_SERVICE]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/index.html"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 5
     depends_on:
-      - server
+      server:
+        condition: service_healthy
     ports:
-      - "${WEB_PORT:-8080}:80"
+      # 127.0.0.1 = reachable only from the server itself, i.e. through the host Nginx that adds
+      # HTTPS. Set WEB_BIND=0.0.0.0 only if nothing else is in front (not recommended).
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:80"
 
   # coturn TURN server: relays call audio when two browsers can't reach each other directly
   # (office/college Wi-Fi, some mobile networks). Only started with `--profile turn`.
   # Uses the host network because it needs UDP 3478 plus a range of relay ports; open
   # 3478/tcp+udp and 49160-49200/udp in the server's firewall (AWS security group).
   turn:
+    <<: *hardening
     image: coturn/coturn:4.6.3
     profiles: ["turn"]
-    restart: unless-stopped
     network_mode: host
     environment:
       TURN_SECRET: ${TURN_SECRET:-}

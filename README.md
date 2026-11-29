@@ -45,6 +45,12 @@ Files: `Dockerfile` (website), `server/Dockerfile` (API), `docker/nginx.conf`, `
 
 ### Deploying on a server (e.g. AWS EC2 with a host Nginx)
 
+**Automatic deploys:** pushes to `main` are tested and deployed to the EC2 server by GitHub Actions,
+with HTTPS, a hardened server and automatic rollback. Setup and day-to-day steps: [docs/DEPLOY.md](docs/DEPLOY.md).
+Tests: `cd server && npm test` (needs a PostgreSQL database in `DATABASE_URL`; the tests empty it).
+
+The manual way, without CI:
+
 ```bash
 cd /var/www/english-bridgeway && git pull
 docker compose up -d --build                    # site + API + voice chat on :8080
@@ -75,7 +81,7 @@ docker compose --profile turn up -d --build     # same, plus the TURN relay (rec
 
 | Port | Used by |
 | --- | --- |
-| 8080 (TCP, host only) | Website, API and voice chat WebSocket, behind the host Nginx on 80/443 |
+| 8080 (TCP, 127.0.0.1 only) | Website, API and voice chat WebSocket, behind the host Nginx on 80/443 |
 | 3478 (TCP+UDP) | TURN relay (only with `--profile turn`) |
 | 49160-49200 (UDP) | TURN relayed audio (only with `--profile turn`) |
 

@@ -10,3 +10,8 @@ server/dist
 *.zip
 *.log
 mobile
+.deploy
+backups
+deploy
+docs
+.github

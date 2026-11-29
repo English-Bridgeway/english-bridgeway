@@ -11,7 +11,8 @@
     "start": "node --env-file-if-exists=.env dist/index.js",
     "typecheck": "tsc --noEmit",
     "create-admin": "tsx --env-file-if-exists=.env src/scripts/createAdmin.ts",
-    "seed": "tsx --env-file-if-exists=.env src/scripts/seed.ts"
+    "seed": "tsx --env-file-if-exists=.env src/scripts/seed.ts",
+    "test": "tsx --test --test-concurrency=1 test/*.test.ts"
   },
   "engines": {
     "node": ">=20"
