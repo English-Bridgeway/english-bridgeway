@@ -122,10 +122,11 @@ if health; then
   env_set IMAGE_REPO "$REPO"; env_set IMAGE_TAG "$TAG"
   echo "$REPO:$TAG $(date -u +%FT%TZ)" >> "$STATE_DIR/history"
   log "Deployed $TAG"
-  docker image prune -f >/dev/null
+  docker image prune -f >/dev/null || true
   # Keep the 3 newest CI images of each service, delete older ones.
   for svc in server web; do
-    docker image ls "$REPO/$svc" --format '{{.Tag}}' | grep -vx "$TAG" | tail -n +3 | while read -r old; do
+    # `|| true`: grep finds nothing on the first deploy, and with pipefail that would fail the run.
+    { docker image ls "$REPO/$svc" --format '{{.Tag}}' | grep -vx "$TAG" || true; } | tail -n +3 | while read -r old; do
       docker image rm "$REPO/$svc:$old" >/dev/null 2>&1 || true
     done
   done
