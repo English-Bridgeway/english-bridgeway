@@ -29,6 +29,10 @@ updates:
   - package-ecosystem: pub
     directory: /mobile
     schedule: { interval: weekly }
+    ignore:
+      # google_fonts 9 changed its text theme API (lib/theme.dart doesn't build with it yet).
+      - dependency-name: google_fonts
+        update-types: ['version-update:semver-major']
     groups:
       flutter:
         update-types: [minor, patch]
