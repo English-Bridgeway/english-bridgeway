@@ -22,7 +22,7 @@ jobs:
       run:
         working-directory: mobile
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Version
         id: v
         run: |
@@ -47,7 +47,7 @@ jobs:
             echo "::error::Add a '## $v' section to mobile/CHANGELOG.md first."
             exit 1
           fi
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -120,7 +120,7 @@ jobs:
           disable-animations: true
           working-directory: mobile
           script: bash tool/smoke_test.sh ../${{ env.APK }}
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: app-v${{ steps.v.outputs.version }}-build${{ steps.v.outputs.code }}
           target_commitish: ${{ github.sha }}
