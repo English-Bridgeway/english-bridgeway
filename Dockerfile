@@ -41,7 +41,7 @@ EXPOSE 4000
 # and creates the first admin from ADMIN_EMAIL / ADMIN_PASSWORD.
 CMD ["node", "dist/index.js"]
 
-FROM nginx:1.30-alpine AS web
+FROM nginx:1.31-alpine AS web
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=site /app/dist /usr/share/nginx/html
