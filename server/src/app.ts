@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 import express, { type ErrorRequestHandler } from 'express';
 import { config } from './config';
@@ -54,7 +55,11 @@ export function createApp() {
     app.get(GENERATED, serveWebsite);
     app.use(express.static(dist, { index: false, maxAge: '1h' }));
     app.use(serveWebsite);
-    app.get('/{*splat}', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+    // The plain app shell, read once at start (no disk access per request).
+    const indexHtml = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+    app.get('/{*splat}', (_req, res) => {
+      res.type('html').send(indexHtml);
+    });
   }
 
   const onError: ErrorRequestHandler = (err, _req, res, _next) => {
