@@ -1,0 +1,202 @@
+name: Deploy
+
+# Push to main → CI (tests + scans) → build images → push to GitHub Container Registry →
+# deploy to the EC2 server over SSH → health check (automatic rollback if unhealthy).
+# Rollback by hand: Actions → Deploy → Run workflow → tick "rollback".
+# One-time setup (AWS, server, GitHub secrets): docs/DEPLOY.md.
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['mobile/**', '**/*.md', '.github/workflows/mobile*.yml']
+  workflow_dispatch:
+    inputs:
+      rollback:
+        description: Go back to the version that ran before the last deploy (skips tests and build)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Never two deploys at once, and never cancel one halfway.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    if: ${{ !inputs.rollback }}
+    uses: ./.github/workflows/ci.yml
+
+  images:
+    name: Build and push images
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      repo: ${{ steps.name.outputs.repo }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: name
+        run: echo "repo=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Server image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: server
+          push: true
+          provenance: true
+          sbom: true
+          tags: |
+            ${{ steps.name.outputs.repo }}/server:${{ github.sha }}
+            ${{ steps.name.outputs.repo }}/server:main
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=server
+          cache-to: type=gha,mode=max,scope=server
+      - name: Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: web
+          push: true
+          provenance: true
+          sbom: true
+          tags: |
+            ${{ steps.name.outputs.repo }}/web:${{ github.sha }}
+            ${{ steps.name.outputs.repo }}/web:main
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+  deploy:
+    name: Deploy to EC2
+    needs: images
+    # Runs after a successful build, or straight away for a rollback. Skipped (not failed)
+    # until the EC2_HOST variable exists, so this workflow is harmless before setup.
+    if: ${{ !cancelled() && vars.EC2_HOST != '' && (needs.images.result == 'success' || inputs.rollback) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Settings → Environments → production: keep secrets here, and optionally require approval.
+    environment:
+      name: production
+      url: ${{ vars.SITE_URL }}
+    permissions:
+      contents: read
+      packages: read     # the server pulls the images with this run's short-lived token
+      id-token: write    # AWS sign-in without stored AWS keys (OIDC)
+    env:
+      EC2_HOST: ${{ vars.EC2_HOST }}
+      EC2_USER: ${{ vars.EC2_USER || 'deploy' }}
+      APP_DIR: ${{ vars.APP_DIR || '/var/www/english-bridgeway' }}
+      SITE_URL: ${{ vars.SITE_URL }}
+      AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      SECURITY_GROUP_ID: ${{ vars.EC2_SECURITY_GROUP_ID }}
+      IMAGE_REPO: ${{ needs.images.outputs.repo }}
+      ROLLBACK: ${{ inputs.rollback && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check settings
+        env:
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          missing=0
+          [ -n "$SSH_KEY" ] || { echo "::error::Add the EC2_SSH_KEY secret (docs/DEPLOY.md, step 4)."; missing=1; }
+          [ -n "$KNOWN_HOSTS" ] || { echo "::error::Add the EC2_KNOWN_HOSTS secret (docs/DEPLOY.md, step 4)."; missing=1; }
+          exit $missing
+
+      # SSH (port 22) stays closed to the internet: when AWS_ROLE_ARN is set, this run opens it
+      # for its own IP only, and closes it again at the end (even if the deploy fails).
+      - name: AWS sign-in (OIDC)
+        if: env.AWS_ROLE_ARN != ''
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: github-deploy-${{ github.run_id }}
+
+      - name: Open SSH for this runner only
+        if: env.AWS_ROLE_ARN != ''
+        run: |
+          ip=$(curl -fsS https://checkip.amazonaws.com | tr -d '[:space:]')
+          echo "RUNNER_IP=$ip" >> "$GITHUB_ENV"
+          aws ec2 authorize-security-group-ingress --group-id "$SECURITY_GROUP_ID" \
+            --ip-permissions "IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=$ip/32,Description=github-actions-$GITHUB_RUN_ID}]"
+          sleep 5
+
+      - name: SSH key and pinned host key
+        env:
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<CONF
+          Host ec2
+            HostName $EC2_HOST
+            User $EC2_USER
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            UserKnownHostsFile ~/.ssh/known_hosts
+            ServerAliveInterval 30
+            ConnectTimeout 20
+          CONF
+          ssh ec2 true
+
+      - name: Upload Compose file and deploy scripts
+        run: |
+          ssh ec2 "mkdir -p '$APP_DIR/deploy'"
+          scp docker-compose.yml .env.docker.example "ec2:$APP_DIR/"
+          scp deploy/remote-deploy.sh deploy/backup.sh "ec2:$APP_DIR/deploy/"
+          ssh ec2 "chmod 755 '$APP_DIR'/deploy/*.sh"
+
+      - name: Deploy
+        if: env.ROLLBACK != 'true'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | ssh ec2 "docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin" >/dev/null
+          ssh ec2 "'$APP_DIR/deploy/remote-deploy.sh' '$IMAGE_REPO' '$GITHUB_SHA'"
+
+      - name: Roll back
+        if: env.ROLLBACK == 'true'
+        run: ssh ec2 "'$APP_DIR/deploy/remote-deploy.sh' --rollback"
+
+      - name: Check the live site
+        if: env.SITE_URL != ''
+        run: |
+          for _ in $(seq 1 10); do
+            curl -fsS --max-time 10 "$SITE_URL/api/health" | grep -q '"ok":true' && { echo "Live: $SITE_URL"; exit 0; }
+            sleep 6
+          done
+          echo "::error::$SITE_URL/api/health is not answering. Check the host Nginx and certificate."
+          exit 1
+
+      - name: Sign out of the registry on the server
+        if: always()
+        run: ssh ec2 "docker logout ghcr.io" >/dev/null 2>&1 || true
+
+      - name: Close SSH again
+        if: always() && env.RUNNER_IP != ''
+        run: |
+          aws ec2 revoke-security-group-ingress --group-id "$SECURITY_GROUP_ID" \
+            --ip-permissions "IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=$RUNNER_IP/32}]"
+
+      - name: Remove the SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

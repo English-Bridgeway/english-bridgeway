@@ -1,0 +1,10 @@
+# Secret scanning (CI job "Secrets"). Built-in rules plus a few known non-secrets.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Public values and test fixtures"
+# ElevenLabs' public "Sarah" voice ID, the documented default (not a key).
+regexes = ['''EXAVITQu4vr4xnSDxMaL''']
+# Throwaway secrets used only by the API tests.
+paths = ['''server/test/''', '''node_modules/''']

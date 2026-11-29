@@ -1,0 +1,151 @@
+name: CI
+
+# Every pull request and every push to main: build + typecheck the website, run the API tests
+# against PostgreSQL, build the Docker images and smoke-test the whole stack, and scan for
+# vulnerable dependencies, vulnerable image packages and committed secrets.
+# deploy.yml runs this same workflow first and only deploys when it passes.
+
+on:
+  pull_request:
+  workflow_call:       # deploy.yml runs it on every push to main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  website:
+    name: Website (typecheck, build, audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # `build` runs tsc -b (typecheck) then the client and server-rendering builds.
+      - run: npm run build
+        env:
+          VITE_API_BASE: /api
+      - name: Known vulnerabilities in production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  api:
+    name: API (typecheck, tests, audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: english_bridgeway_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/english_bridgeway_test
+      - name: Known vulnerabilities in production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    name: Docker images (build, smoke test, scan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build server image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: server
+          load: true
+          tags: english-bridgeway/server:local
+          cache-from: type=gha,scope=server
+          cache-to: type=gha,mode=max,scope=server
+      - name: Build web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: web
+          load: true
+          tags: english-bridgeway/web:local
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+      - name: Start the stack
+        run: |
+          cat > .env <<ENV
+          JWT_SECRET=$(openssl rand -hex 32)
+          POSTGRES_PASSWORD=$(openssl rand -hex 16)
+          ADMIN_EMAIL=owner@example.test
+          ADMIN_PASSWORD=Ci-owner-password-123
+          ENV
+          docker compose up -d --no-build --wait --wait-timeout 180
+      - name: Smoke test through Nginx
+        run: |
+          set -euo pipefail
+          base=http://127.0.0.1:8080
+          curl -fsS $base/api/health | grep -q '"ok":true'
+          curl -fsS $base/ | grep -qi '<html'
+          curl -fsS $base/sitemap.xml | grep -q '<urlset'
+          headers=$(curl -fsSI $base/)
+          for h in X-Content-Type-Options X-Frame-Options Referrer-Policy Permissions-Policy Content-Security-Policy; do
+            echo "$headers" | grep -qi "^$h:" || { echo "::error::Missing security header $h"; exit 1; }
+          done
+          if echo "$headers" | grep -qi '^server: nginx/'; then echo "::error::Nginx version is exposed"; exit 1; fi
+          test "$(curl -s -o /dev/null -w '%{http_code}' $base/.env)" = 404
+          # Admin login works end to end (database, API, Nginx).
+          curl -fsS -H 'content-type: application/json' \
+            -d '{"email":"owner@example.test","password":"Ci-owner-password-123"}' \
+            $base/api/admin/auth/login | grep -q '"token"'
+          echo "Smoke test passed"
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 200
+      - name: Scan images for vulnerable packages (Trivy)
+        run: |
+          for img in english-bridgeway/server:local english-bridgeway/web:local; do
+            echo "::group::$img"
+            # Report HIGH and CRITICAL; fail only on CRITICAL ones that already have a fix.
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.2 \
+              image --quiet --scanners vuln --severity HIGH,CRITICAL "$img"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.67.2 \
+              image --quiet --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 "$img"
+            echo "::endgroup::"
+          done
+
+  security:
+    name: Secrets and shell scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan for committed secrets (gitleaks)
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.28.0 \
+            dir /repo --config /repo/.gitleaks.toml --redact --no-banner
+      - name: Lint deploy scripts (shellcheck)
+        run: shellcheck -S warning deploy/*.sh deploy/ec2/*.sh
+      - name: Check the Compose file
+        run: JWT_SECRET=x docker compose config -q

@@ -5,3 +5,7 @@ dist-ssr
 *.tsbuildinfo
 .env
 uploads
+
+# Server-side deploy state and database backups (deploy/remote-deploy.sh, deploy/backup.sh)
+.deploy/
+backups/
