@@ -81,10 +81,10 @@ jobs:
   deploy:
     name: Deploy to EC2
     needs: images
-    # Runs after a successful build, or straight away for a rollback. Skipped (not failed)
-    # until the EC2_HOST variable exists, so this workflow is harmless before setup.
-    # EC2_HOST must be a *repository* variable: environment variables aren't visible to this `if`.
-    if: ${{ !cancelled() && vars.EC2_HOST != '' && (needs.images.result == 'success' || inputs.rollback) }}
+    # Runs after a successful build, or straight away for a rollback. The variables can live on
+    # the production environment or the repository (environment ones win). A job-level `if`
+    # can't see environment variables, so "is the server set up?" is checked in the first step.
+    if: ${{ !cancelled() && (needs.images.result == 'success' || inputs.rollback) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Settings → Environments → production: keep secrets here, and optionally require approval.
@@ -96,7 +96,7 @@ jobs:
       packages: read     # the server pulls the images with this run's short-lived token
       id-token: write    # AWS sign-in without stored AWS keys (OIDC)
     env:
-      EC2_HOST: ${{ vars.EC2_HOST }}
+      EC2_HOST: ${{ vars.EC2_HOST || secrets.EC2_HOST }}
       EC2_USER: ${{ vars.EC2_USER || 'deploy' }}
       APP_DIR: ${{ vars.APP_DIR || '/var/www/english-bridgeway' }}
       SITE_URL: ${{ vars.SITE_URL }}
@@ -114,6 +114,7 @@ jobs:
           KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
         run: |
           missing=0
+          [ -n "$EC2_HOST" ] || { echo "::error::Add the EC2_HOST variable (52.22.1.4) under Settings → Environments → production → Environment variables."; missing=1; }
           [ -n "$SSH_KEY" ] || { echo "::error::Add the EC2_SSH_KEY secret (docs/DEPLOY.md, step 4)."; missing=1; }
           [ -n "$KNOWN_HOSTS" ] || { echo "::error::Add the EC2_KNOWN_HOSTS secret (docs/DEPLOY.md, step 4)."; missing=1; }
           exit $missing
