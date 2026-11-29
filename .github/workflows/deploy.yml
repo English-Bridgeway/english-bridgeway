@@ -83,6 +83,7 @@ jobs:
     needs: images
     # Runs after a successful build, or straight away for a rollback. Skipped (not failed)
     # until the EC2_HOST variable exists, so this workflow is harmless before setup.
+    # EC2_HOST must be a *repository* variable: environment variables aren't visible to this `if`.
     if: ${{ !cancelled() && vars.EC2_HOST != '' && (needs.images.result == 'success' || inputs.rollback) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20

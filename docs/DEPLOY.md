@@ -126,7 +126,7 @@ In that environment add these **secrets** (never paste them anywhere else, inclu
 | `EC2_SSH_KEY` | The whole private key file `eb-deploy` (from `-----BEGIN` to `END-----`) |
 | `EC2_KNOWN_HOSTS` | Output of `ssh-keyscan -t ed25519 52.22.1.4` run on your computer. Compare its fingerprint (`ssh-keyscan -t ed25519 52.22.1.4 \| ssh-keygen -lf -`) with the one bootstrap.sh printed. This pins the server's identity so a fake server can't receive the deploy |
 
-and these **variables** (not secret):
+and these **variables** (not secret). Put them under **Settings → Secrets and variables → Actions → Variables → Repository variables**, not in the environment: GitHub decides whether to run the deploy job before it opens the environment, so an environment-only `EC2_HOST` means every deploy is skipped:
 
 | Variable | Value |
 | --- | --- |
