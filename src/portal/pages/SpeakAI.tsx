@@ -10,6 +10,8 @@ import { askTutor, AiTutorError, canRecognizeSpeech, createRecognition, getAiSta
 import { canSpeak, makeUtterance } from "../../utils/speech";
 import { stripAudioTags } from "../../utils/tutorVoice";
 import { cn } from "../../utils/cn";
+import { TutorAvatar, type TutorAvatarHandle } from "../../tutor3d/TutorAvatar";
+import { unlockAvatarAudio } from "../../tutor3d/audio";
 
 type Recognition = NonNullable<ReturnType<typeof createRecognition>>;
 
@@ -41,6 +43,8 @@ export default function SpeakAI() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   /** Bumped on every new playback, so a slow ElevenLabs answer for an old turn is ignored. */
   const playIdRef = useRef(0);
+  /** The talking 3D tutor. */
+  const avatarRef = useRef<TutorAvatarHandle>(null);
   const micSupported = canRecognizeSpeech();
 
   useEffect(() => {
@@ -56,6 +60,7 @@ export default function SpeakAI() {
     playIdRef.current++;
     audioRef.current?.pause();
     audioRef.current = null;
+    avatarRef.current?.stopSpeaking();
     if (canSpeak()) window.speechSynthesis.cancel();
   };
 
@@ -128,6 +133,7 @@ export default function SpeakAI() {
         if (url) {
           const audio = new Audio(url);
           audioRef.current = audio;
+          avatarRef.current?.attachAudio(audio, stripAudioTags(text));
           audio.onended = done;
           audio.onerror = done;
           await audio.play();
@@ -140,9 +146,19 @@ export default function SpeakAI() {
     }
 
     if (!canSpeak()) return done();
-    const u = makeUtterance(stripAudioTags(text));
-    u.onend = done;
-    u.onerror = () => playIdRef.current === id && setSpeakingIndex(null);
+    const said = stripAudioTags(text);
+    const u = makeUtterance(said);
+    u.onstart = () => playIdRef.current === id && avatarRef.current?.speakText(said);
+    u.onboundary = (e) => playIdRef.current === id && avatarRef.current?.syncWord(e.charIndex);
+    u.onend = () => {
+      if (playIdRef.current === id) avatarRef.current?.stopSpeaking();
+      done();
+    };
+    u.onerror = () => {
+      if (playIdRef.current !== id) return;
+      avatarRef.current?.stopSpeaking();
+      setSpeakingIndex(null);
+    };
     window.speechSynthesis.speak(u);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startListening, token]);
@@ -176,6 +192,7 @@ export default function SpeakAI() {
   sendRef.current = send;
 
   const begin = (id: ScenarioId) => {
+    unlockAvatarAudio();
     recRef.current?.abort();
     stopSpeaking();
     const s = SCENARIOS.find((x) => x.id === id)!;
@@ -246,6 +263,9 @@ export default function SpeakAI() {
         </div>
       </div>
 
+      <TutorAvatar ref={avatarRef} className="mt-5 h-72 sm:h-96" speaking={speakingIndex !== null}
+        mood={listening ? "listening" : thinking ? "thinking" : "idle"} />
+
       <div className="mt-5 min-h-[22rem] flex-1 rounded-2xl border border-line bg-white p-4 shadow-card sm:p-5">
         {!started ? (
           <div className="grid h-full min-h-[20rem] place-items-center text-center">
@@ -297,7 +317,7 @@ export default function SpeakAI() {
                       <p className="leading-relaxed">{mine ? text : stripAudioTags(text)}</p>
                     )}
                     {!mine && (canSpeak() || status?.voice === "elevenlabs") && (
-                      <button type="button" onClick={() => (speakingIndex === i ? (stopSpeaking(), setSpeakingIndex(null)) : void speakReply(text, i, false))}
+                      <button type="button" onClick={() => { unlockAvatarAudio(); if (speakingIndex === i) { stopSpeaking(); setSpeakingIndex(null); } else void speakReply(text, i, false); }}
                         className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-ink-600 hover:text-ink-900">
                         {speakingIndex === i ? <><Square className="h-3 w-3" aria-hidden="true" /> Stop</> : <><Volume2 className="h-3.5 w-3.5" aria-hidden="true" /> Listen</>}
                       </button>
@@ -331,13 +351,13 @@ export default function SpeakAI() {
         <div className="sticky bottom-0 mt-4 rounded-2xl border border-line bg-white/95 p-3 shadow-card backdrop-blur">
           <div className="flex items-center gap-2">
             {micSupported && (
-              <button type="button" onClick={listening ? stopListening : startListening} disabled={thinking}
+              <button type="button" onClick={() => { unlockAvatarAudio(); if (listening) stopListening(); else startListening(); }} disabled={thinking}
                 aria-label={listening ? "Stop listening and send" : "Speak"}
                 className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-full text-white shadow-sm disabled:opacity-50", listening ? "animate-pulse bg-red-600" : "bg-brand-primary hover:bg-brand-primary/90")}>
                 {listening ? <MicOff className="h-5 w-5" aria-hidden="true" /> : <Mic className="h-5 w-5" aria-hidden="true" />}
               </button>
             )}
-            <form className="flex min-w-0 flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); void sendRef.current(draft, false); }}>
+            <form className="flex min-w-0 flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); unlockAvatarAudio(); void sendRef.current(draft, false); }}>
               <label htmlFor="ai-draft" className="sr-only">Type a message</label>
               <input id="ai-draft" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={1000} placeholder={listening ? "Listening…" : "Speak, or type here"}
                 className="min-w-0 flex-1 rounded-xl border border-line px-3.5 py-2.5 text-[0.95rem] focus:border-ink-500 focus:outline-none focus:ring-3 focus:ring-ink-100" />
