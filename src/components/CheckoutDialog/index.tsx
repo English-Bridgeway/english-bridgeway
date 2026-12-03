@@ -11,6 +11,7 @@ import { monthsLabel } from "../../utils/plans";
 import { formatPrice } from "../../utils/format";
 import { useAuth } from "../../context/AuthContext";
 import { AccountError } from "../../utils/account";
+import { onIPhone } from "../../utils/device";
 
 type Fields = CheckoutCustomer & { password: string };
 type Errors = Partial<Record<keyof Fields, string>>;
@@ -149,6 +150,12 @@ export function CheckoutDialog({ open, onClose, item, config, listPrice, allowGu
         )}
         <TextField id="co-phone" label="Mobile number" type="tel" inputMode="tel" autoComplete="tel" value={values.phone} onChange={set("phone")} error={errors.phone} />
         {guest === "signup" && <ConsentCheckbox id="co-agree" checked={agree} onChange={(c) => { setAgree(c); if (c) setAgreeError(""); }} error={agreeError} />}
+        {!config.demo && onIPhone() && (
+          <p className="rounded-xl bg-ink-50 p-3 text-xs text-muted">
+            <strong className="text-ink-900">Paying on iPhone?</strong> The Google Pay and PhonePe buttons only work if that app is installed on this iPhone.
+            If it doesn't open, choose <strong>UPI ID</strong> and type your UPI ID (for example name@okicici), or pay by card or net banking.
+          </p>
+        )}
         {failure && <Alert tone="error">{failure}</Alert>}
         <Button type="submit" size="lg" className="w-full" disabled={busy}>
           <Lock className="h-4 w-4" aria-hidden="true" /> {busy ? (guest ? "Creating your account…" : "Opening payment…") : guest === "signup" ? `Sign up and pay ${formatPrice(item.price)}` : guest === "login" ? `Log in and pay ${formatPrice(item.price)}` : `Pay ${formatPrice(item.price)}`}

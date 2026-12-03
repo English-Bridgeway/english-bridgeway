@@ -250,6 +250,26 @@ export async function syncOrder(orderId: string): Promise<Order> {
   return (await Order.findByPk(orderId))!;
 }
 
+/**
+ * For an order that is still pending: what happened to the buyer's tries so far.
+ * "none": nothing was tried (the checkout was closed, or a UPI app never opened, which is
+ * what happens on an iPhone when Google Pay or PhonePe is tapped but not installed).
+ * "failed": every try failed or was dropped. "pending": a try is still with the bank.
+ * The Cashfree order itself stays open until it expires, so the buyer may still pay it;
+ * this only tells the status page what to say. null when Cashfree can't be asked.
+ */
+export async function paymentAttempt(orderId: string): Promise<'none' | 'failed' | 'pending' | null> {
+  try {
+    const payments = await cashfree.getOrderPayments(await getPaymentConfig(), orderId);
+    if (!payments.length) return 'none';
+    if (payments.some((p) => p.payment_status === 'PENDING' || p.payment_status === 'SUCCESS')) return 'pending';
+    if (payments.every((p) => p.payment_status === 'NOT_ATTEMPTED')) return 'none';
+    return 'failed';
+  } catch {
+    return null;
+  }
+}
+
 export async function refundOrder(orderId: string, reason: string): Promise<Order> {
   const order = await Order.findByPk(orderId);
   if (!order) throw new OrderError('Order not found.', 404);
