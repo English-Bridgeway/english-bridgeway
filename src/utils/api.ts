@@ -62,6 +62,11 @@ export interface PublicOrder {
   courseTitle: string;
   amount: number;
   status: Order["status"];
+  /**
+   * Live payments still pending only: "none" when nothing was paid from the checkout (closed,
+   * or a UPI app that didn't open), "failed" when every try failed, "pending" while the bank decides.
+   */
+  attempt?: "none" | "failed" | "pending";
 }
 
 /** Subscription plans learners can buy. Empty when the admin hasn't made any. */

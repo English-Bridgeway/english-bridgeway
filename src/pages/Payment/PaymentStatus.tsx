@@ -8,6 +8,7 @@ import { useAuth } from "../../context/AuthContext";
 import { formatPrice } from "../../utils/format";
 import { site } from "../../data/site";
 import { formatDate } from "../../utils/access";
+import { onIPhone } from "../../utils/device";
 
 /** Cashfree returns the buyer here (?order_id=…). The server re-checks the order with Cashfree. */
 export default function PaymentStatus() {
@@ -34,6 +35,10 @@ export default function PaymentStatus() {
     return () => { cancelled = true; };
   }, [orderId, checks, refresh]);
 
+  // The buyer left the checkout without paying (or every try failed), for example after tapping
+  // Google Pay or PhonePe on an iPhone that doesn't have the app. Say so instead of "waiting".
+  const notPaid = order?.status === "pending" && (order.attempt === "none" || order.attempt === "failed");
+
   // A just-finished UPI payment can take a few seconds to confirm.
   useEffect(() => {
     if (order?.status !== "pending" || checks >= 6) return;
@@ -55,6 +60,12 @@ export default function PaymentStatus() {
                 ? `${order.courseTitle.replace(/^E-book: /, "")} is yours. ${formatPrice(order.amount)} paid. Read it online or download the PDF from E-books.`
                 : `You're enrolled in ${order.courseTitle}. ${formatPrice(order.amount)} paid.`,
           }
+        : notPaid
+          ? {
+              icon: <CircleX className="h-12 w-12 text-amber-600" />,
+              title: order.attempt === "failed" ? "Payment didn't go through" : "Payment not completed",
+              body: `No money was taken. Please try again.${onIPhone() ? " On iPhone, Google Pay or PhonePe only opens if that app is installed. If it doesn't open, choose UPI ID, card or net banking instead." : " You can pay with UPI ID, QR code, card or net banking."}`,
+            }
         : order.status === "pending"
           ? { icon: <Clock3 className="h-12 w-12 text-amber-600" />, title: "Payment not finished yet", body: checks >= 6 ? "We haven't received the payment. If money left your account, it will be confirmed or refunded automatically." : "Waiting for confirmation from your bank…" }
           : { icon: <CircleX className="h-12 w-12 text-red-600" />, title: order.status === "refunded" ? "This payment was refunded" : "Payment failed", body: order.status === "refunded" ? "The amount is on its way back to you." : "No money was taken. You can try again." };
@@ -68,10 +79,10 @@ export default function PaymentStatus() {
         {orderId && <p className="mt-4 text-xs text-muted">Order {orderId}</p>}
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           {order && (ebook
-            ? <Button to="/ebooks">{order.status === "paid" ? "Open my e-books" : "Back to e-books"}</Button>
+            ? <Button to="/ebooks">{order.status === "paid" ? "Open my e-books" : notPaid ? "Try again" : "Back to e-books"}</Button>
             : plan
-            ? <Button to={order.status === "paid" ? "/learn/courses" : "/learn/billing"}>{order.status === "paid" ? "Go to my courses" : "Back to plans"}</Button>
-            : <Button to={`/courses/${order.courseId}`}>{order.status === "paid" ? "Start the course" : "Back to the course"}</Button>)}
+            ? <Button to={order.status === "paid" ? "/learn/courses" : "/learn/billing"}>{order.status === "paid" ? "Go to my courses" : notPaid ? "Try again" : "Back to plans"}</Button>
+            : <Button to={`/courses/${order.courseId}`}>{order.status === "paid" ? "Start the course" : notPaid ? "Try again" : "Back to the course"}</Button>)}
           <Button to="/contact" variant="outline">Contact {site.name}</Button>
         </div>
       </Card>

@@ -3,7 +3,7 @@ import { Message, Order } from '../db';
 import { asyncHandler, rateLimit, requireLearner } from '../middleware';
 import { publicBundle } from '../services/content';
 import { getPaymentConfig } from '../services/settings';
-import { createCourseOrder, createEbookOrder, createPlanOrder, publicOrderDto, syncOrder } from '../services/orders';
+import { createCourseOrder, createEbookOrder, createPlanOrder, paymentAttempt, publicOrderDto, syncOrder } from '../services/orders';
 import { activePlans, publicPlan } from '../services/plans';
 
 export const publicRouter = Router();
@@ -62,7 +62,9 @@ publicRouter.get(
       return;
     }
     const order = existing.status === 'pending' ? await syncOrder(existing.orderId).catch(() => existing) : existing;
-    res.json(publicOrderDto(order));
+    // Still unpaid: say whether the buyer tried at all, so the page can offer to try again.
+    const attempt = order.status === 'pending' ? await paymentAttempt(order.orderId) : null;
+    res.json({ ...publicOrderDto(order), ...(attempt ? { attempt } : {}) });
   }),
 );
 
